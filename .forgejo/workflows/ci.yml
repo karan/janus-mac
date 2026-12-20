@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mac-ci-${{ forgejo.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: static checks
+    runs-on: [ubuntu-latest, arch=amd64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Check shell scripts and version
+        run: |
+          set -euo pipefail
+          if ! command -v zsh >/dev/null; then
+            apt-get update -qq
+            apt-get install -y -qq zsh
+          fi
+          for f in apply.sh tools/*.sh; do zsh -n "$f"; done
+          v=$(tr -d '[:space:]' < ui/VERSION)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid ui/VERSION: $v"; exit 1; }
+
+  macos:
+    name: macOS build & test
+    needs: static
+    runs-on: [ubuntu-latest, arch=amd64]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Mirror main to the macOS build runner
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${GITHUB_TOKEN:?Set GITHUB_TOKEN on this repository}"
+          git push -f "https://x-access-token:$GITHUB_TOKEN@github.com/karan/janus-mac.git" HEAD:refs/heads/codefloe-ci

@@ -1,0 +1,99 @@
+name: macOS CI & Release
+
+on:
+  push:
+    branches: [codefloe-ci]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Test protocol
+        run: |
+          cd ui
+          swift test --filter JanusLinkTests
+
+      - name: Import signing identity
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CERTIFICATE: ${{ secrets.JANUS_SIGNING_P12_BASE64 }}
+          PASSWORD: ${{ secrets.JANUS_SIGNING_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${CERTIFICATE:?Set JANUS_SIGNING_P12_BASE64}" "${PASSWORD:?Set JANUS_SIGNING_P12_PASSWORD}"
+          keychain="$RUNNER_TEMP/janus-signing.keychain-db"
+          kp=$(openssl rand -hex 24)
+          security create-keychain -p "$kp" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          security unlock-keychain -p "$kp" "$keychain"
+          printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/identity.p12"
+          security import "$RUNNER_TEMP/identity.p12" -k "$keychain" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/identity.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kp" "$keychain" >/dev/null
+          security find-certificate -p "$keychain" > "$RUNNER_TEMP/release-cert.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/release-cert.pem"
+          security find-identity -p codesigning "$keychain"
+
+      - name: Build app (CI)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: ./tools/build-ui.sh
+
+      - name: Build, sign and package
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ./tools/package.sh
+
+      - name: Publish releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CODEFLOE_TOKEN: ${{ secrets.CODEFLOE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION=$(tr -d '[:space:]' < ui/VERSION)
+          [ "$TAG" = "v$VERSION" ] || { echo "Tag $TAG does not match ui/VERSION $VERSION"; exit 1; }
+          OUT=build.noindex/dist
+          DMG="$OUT/Janus-$VERSION.dmg"
+          ZIP="$OUT/Janus-$VERSION.zip"
+          ls -lh "$DMG" "$ZIP"
+          NOTES=$(git tag -l --format='%(contents:body)' "$TAG" | sed '/^$/d' || true)
+          [ -n "$NOTES" ] || NOTES="Automated Janus $VERSION release."
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          (cd "$OUT" && shasum -a 256 "Janus-$VERSION.dmg" "Janus-$VERSION.zip" > "SHA256SUMS-$VERSION.txt")
+          SUMS="$OUT/SHA256SUMS-$VERSION.txt"
+
+          # Public GitHub fork release (used by the in-app updater).
+          if gh release view "$TAG" -R karan/janus-mac >/dev/null 2>&1; then
+            gh release delete "$TAG" -R karan/janus-mac --yes
+          fi
+          gh release create "$TAG" "$DMG" "$ZIP" "$SUMS" -R karan/janus-mac \
+            --title "Janus $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+
+          # CodeFloe release.
+          : "${CODEFLOE_TOKEN:?Set CODEFLOE_TOKEN on karan/janus-mac}"
+          API="https://codefloe.com/api/v1/repos/karan/janus-mac"
+          AUTH="Authorization: token $CODEFLOE_TOKEN"
+          OLD=$(curl -fsS -H "$AUTH" "$API/releases/tags/$TAG" | jq -r '.id // empty' || true)
+          if [ -n "$OLD" ]; then curl -fsS -X DELETE -H "$AUTH" "$API/releases/$OLD" >/dev/null; fi
+          REL=$(jq -nc --arg t "$TAG" --arg n "Janus $VERSION" --arg b "$NOTES" \
+            '{tag_name:$t,name:$n,body:$b,draft:false,prerelease:false}' \
+            | curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d @- "$API/releases")
+          ID=$(printf '%s' "$REL" | jq -r .id)
+          for f in "$DMG" "$ZIP" "$SUMS"; do
+            curl -fsS -X POST -H "$AUTH" -F "attachment=@$f" "$API/releases/$ID/assets?name=$(basename "$f")" >/dev/null
+          done

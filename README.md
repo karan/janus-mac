@@ -4,10 +4,12 @@ Your Android phone and your Mac, working together. Notifications, calls and mess
 clipboard, your phone's calendar, shared notes, live activities and phone mirroring, all in a native macOS app that
 lives in the menu bar.
 
-Janus for Mac works with **[Janus for Android](https://github.com/vivere-181/janus-android)** on your phone. Janus is
+Janus for Mac works with **[Janus for Android](https://codefloe.com/karan/janus-android)** on your phone. Janus is
 named after the Roman god of doorways, who looks both ways: one app, two sides.
 
-**[Download Janus for Mac](https://github.com/vivere-181/janus-mac/releases/latest)** · macOS 26 or later, Apple silicon
+**[Download Janus for Mac](https://codefloe.com/karan/janus-mac/releases/latest)** · macOS 26 or later, Apple silicon
+
+Releases are also mirrored to [GitHub](https://github.com/karan/janus-mac/releases/latest) for the in-app updater.
 
 ## Features
 
@@ -31,7 +33,7 @@ named after the Roman god of doorways, who looks both ways: one app, two sides.
 
 ## Install
 
-1. Download `Janus-<version>.dmg` from the [latest release](https://github.com/vivere-181/janus-mac/releases/latest),
+1. Download `Janus-<version>.dmg` from the [latest release](https://codefloe.com/karan/janus-mac/releases/latest),
    open it, and drag **Janus** to **Applications**.
 2. Open Janus. The first time, macOS says it can't check Janus for malware, because Janus isn't notarized by Apple.
    Click **Done**, open **System Settings → Privacy & Security**, scroll to "Janus was blocked…" and click

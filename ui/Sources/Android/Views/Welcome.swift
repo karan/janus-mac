@@ -7,7 +7,7 @@ import UserNotifications
 
 /// Where the "get the Android app" code points (R41).
 enum JanusLinks {
-    static let androidApp = URL(string: "https://github.com/vivere-181/janus-android/releases/latest")!
+    static let androidApp = URL(string: "https://github.com/karan/janus-android/releases/latest")!
 }
 
 // MARK: QR codes

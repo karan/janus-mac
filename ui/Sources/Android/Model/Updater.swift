@@ -43,7 +43,7 @@ final class Updater {
     /// The releases feed (GitHub's API for the latest release); a different one can be set for testing.
     private static var feed: URL {
         UserDefaults.standard.string(forKey: "update.feedURL").flatMap(URL.init(string:))
-            ?? URL(string: "https://api.github.com/repos/vivere-181/janus-mac/releases/latest")!
+            ?? URL(string: "https://api.github.com/repos/karan/janus-mac/releases/latest")!
     }
 
     @ObservationIgnored private var timer: Timer?
