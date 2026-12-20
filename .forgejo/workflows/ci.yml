@@ -40,8 +40,8 @@ jobs:
 
       - name: Mirror main to the macOS build runner
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
         run: |
           set -euo pipefail
-          : "${GITHUB_TOKEN:?Set GITHUB_TOKEN on this repository}"
+          : "${GITHUB_TOKEN:?Set GH_PUSH_TOKEN on this repository}"
           git push -f "https://x-access-token:$GITHUB_TOKEN@github.com/karan/janus-mac.git" HEAD:refs/heads/codefloe-ci

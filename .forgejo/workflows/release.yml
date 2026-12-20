@@ -25,11 +25,11 @@ jobs:
 
       - name: Push tag to the macOS build runner
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          : "${GITHUB_TOKEN:?Set GITHUB_TOKEN on this repository}"
+          : "${GITHUB_TOKEN:?Set GH_PUSH_TOKEN on this repository}"
           TAG="${INPUT_TAG:-${FORGEJO_REF_NAME:-${GITHUB_REF_NAME:-}}}"
           if [ -z "$TAG" ] || [[ "$TAG" != v* ]]; then
             TAG="${FORGEJO_REF:-${GITHUB_REF:-}}"
