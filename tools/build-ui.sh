@@ -8,6 +8,7 @@ BUNDLE_ID=${JANUS_BUNDLE_ID:-io.github.vivere-181.janus}
 # The version people see (ui/VERSION, e.g. 1.2.0) and a build number that always grows (for in-app updates).
 VERSION=$(tr -d '[:space:]' < "$M/ui/VERSION")
 BUILD=$(date -u +%Y%m%d%H%M)
+mkdir -p "$M/build.noindex"
 cd "$M/ui"
 XC_DEV=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)
 [[ -n "$XC_DEV" ]] && export DEVELOPER_DIR="$XC_DEV/Contents/Developer"   # SwiftUI's macros need full Xcode
